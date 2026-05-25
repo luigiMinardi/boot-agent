@@ -6,7 +6,7 @@ def get_files_info(working_directory: str, directory: str = ".") -> str:
     Return in string a representation of the contents of a given directory
 
     Args:
-        working_directory (str): relative path from the "directory" argument
+        working_directory (str): relative path of the "directory" argument
         directory (str): root directory to get files, default to current (".")
     Return:
         str: Represents the contents of a given directory or an Error str.

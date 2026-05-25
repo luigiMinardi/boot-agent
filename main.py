@@ -33,7 +33,7 @@ messages = [types.Content(
 )]
 
 
-def main():
+def main() -> None:
     response = client.models.generate_content(
         model="gemini-2.5-flash-lite",
         contents=messages
