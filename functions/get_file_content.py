@@ -10,7 +10,7 @@ def get_file_content(working_directory: str, file_path: str) -> str:
         working_directory (str): relative path of the "file_path" argument
         file_path (str): file to be read
     Return:
-        str: Represents the contents of a given directory or an Error str.
+        str: Represents the contents of a given file or an Error str.
     """
     absolute = os.path.abspath(working_directory)
     target = os.path.normpath(os.path.join(absolute, file_path))
