@@ -1,5 +1,7 @@
 import os
 
+from google.genai import types
+
 
 def write_file(working_directory: str, file_path: str, content: str) -> str:
     """
@@ -34,3 +36,23 @@ def write_file(working_directory: str, file_path: str, content: str) -> str:
         return_str = f"\n  Error: {e}"
 
     return return_str
+
+
+schema_write_file = types.FunctionDeclaration(
+    name="write_file",
+    description="Overwrite the content of a given file with the given new content",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="Path to the python file you want to execute, relative to the working directory",
+            ),
+            "content": types.Schema(
+                type=types.Type.STRING,
+                description="Content that will replace whatever was in the file before",
+            ),
+        },
+        required=["file_path"]
+    ),
+)
