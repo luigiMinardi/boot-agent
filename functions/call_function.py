@@ -1,9 +1,10 @@
+from collections.abc import Callable
 from google.genai import types
 
-from functions.get_files_info import schema_get_files_info
-from functions.get_file_content import schema_get_file_content
-from functions.run_python_file import schema_run_python_file
-from functions.write_file import schema_write_file
+from functions.get_files_info import schema_get_files_info, get_files_info
+from functions.get_file_content import schema_get_file_content, get_file_content
+from functions.run_python_file import schema_run_python_file, run_python_file
+from functions.write_file import schema_write_file, write_file
 
 available_functions = types.Tool(
     function_declarations=[schema_get_files_info,
@@ -12,3 +13,59 @@ available_functions = types.Tool(
                            schema_write_file
                            ],
 )
+
+
+def call_function(
+    function_call: types.FunctionCall,
+    verbose: bool = False
+) -> types.Content:
+    """
+    Call a given function, executing it.
+
+    Args:
+        function_call (types.FunctionCall): an object with the function name (str) and arguments (dict)
+        file_path (str): file to be read
+    Return:
+        str: Represents the contents of a given file or an Error str.
+    """
+    if verbose:
+        print(f"Calling function: {function_call.name}({function_call.args})")
+    else:
+        print(f" - Calling function: {function_call.name}")
+
+    function_map: dict[str, Callable[..., str]] = {
+        "get_files_info": get_files_info,
+        "get_file_content": get_file_content,
+        "run_python_file": run_python_file,
+        "write_file": write_file
+    }
+
+    if not function_call.name:
+        function_call.name = ""
+
+    if function_call.name not in function_map:
+        return types.Content(
+            role="tool",
+            parts=[
+                types.Part.from_function_response(
+                    name=function_call.name,
+                    response={"error": f"Unknown function: {
+                        function_call.name}"},
+                )
+            ],
+        )
+
+    args = dict(function_call.args) if function_call.args else {}
+    args["working_directory"] = "./calculator"
+
+    function_result = function_map[function_call.name](**args)
+
+    return types.Content(
+        role="tool",
+        parts=[
+            types.Part.from_function_response(
+                name=function_call.name,
+                response={"result": function_result},
+            )
+        ],
+    )

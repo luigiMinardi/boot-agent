@@ -7,7 +7,7 @@ from typing import Protocol
 from google.genai import types
 from prompts import system_prompt
 
-from functions.call_function import available_functions
+from functions.call_function import available_functions, call_function
 
 load_dotenv()
 api_key = os.environ.get("GEMINI_API_KEY")
@@ -36,6 +36,8 @@ messages = [types.Content(
     parts=[types.Part(text=args.user_prompt)]
 )]
 
+function_results: list = []
+
 
 def main() -> None:
     response = client.models.generate_content(
@@ -55,8 +57,28 @@ def main() -> None:
               response.usage_metadata.candidates_token_count}")
     if response.function_calls:
         for function_call in response.function_calls:
-            print(f"Calling function: {
-                  function_call.name}({function_call.args})")
+            function_call_result = call_function(function_call)
+            if not function_call_result.parts:
+                raise Exception(
+                    "Function call result object is missing 'parts'"
+                )
+            if not function_call_result.parts[0].function_response:
+                raise Exception(
+                    "Function call result object 'parts' is missing 'function_response'"
+                )
+            if not function_call_result.parts[0].function_response.response:
+                raise Exception(
+                    "Function call result object 'parts[0].function_response' is missing 'response'"
+                )
+            function_results.append(function_call_result.parts[0])
+
+            if args.verbose:
+                print(
+                    f"-> {
+                        function_call_result
+                        .parts[0].function_response.response
+                    }"
+                )
     else:
         print(response.text)
 
