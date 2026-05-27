@@ -31,56 +31,69 @@ parser.add_argument("--verbose", action="store_true",
                     help="Enable verbose output")
 args: Args = parser.parse_args()
 
-messages = [types.Content(
+messages: list = [types.Content(
     role="user",
     parts=[types.Part(text=args.user_prompt)]
 )]
 
-function_results: list = []
-
 
 def main() -> None:
-    response = client.models.generate_content(
-        model="gemini-2.5-flash-lite",
-        contents=messages,
-        config=types.GenerateContentConfig(
-            tools=[available_functions], system_instruction=system_prompt
+    for _ in range(20):
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=messages,
+            config=types.GenerateContentConfig(
+                tools=[available_functions], system_instruction=system_prompt
+            )
         )
-    )
-    if response.usage_metadata is None:
-        raise RuntimeError("failed gemini API request")
+        if response.candidates:
+            for candidate in response.candidates:
+                messages.append(candidate.content)
+        if response.usage_metadata is None:
+            raise RuntimeError("failed gemini API request")
 
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
-        print(f"Response tokens: {
-              response.usage_metadata.candidates_token_count}")
-    if response.function_calls:
-        for function_call in response.function_calls:
-            function_call_result = call_function(function_call)
-            if not function_call_result.parts:
-                raise Exception(
-                    "Function call result object is missing 'parts'"
-                )
-            if not function_call_result.parts[0].function_response:
-                raise Exception(
-                    "Function call result object 'parts' is missing 'function_response'"
-                )
-            if not function_call_result.parts[0].function_response.response:
-                raise Exception(
-                    "Function call result object 'parts[0].function_response' is missing 'response'"
-                )
-            function_results.append(function_call_result.parts[0])
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            print(f"Prompt tokens: {
+                  response.usage_metadata.prompt_token_count}")
+            print(f"Response tokens: {
+                  response.usage_metadata.candidates_token_count}")
 
-            if args.verbose:
-                print(
-                    f"-> {
-                        function_call_result
-                        .parts[0].function_response.response
-                    }"
-                )
-    else:
-        print(response.text)
+        print("fc:", response.function_calls)
+        if response.function_calls:
+
+            function_results: list = []
+            for function_call in response.function_calls:
+                function_call_result = call_function(
+                    function_call, args.verbose)
+                if not function_call_result.parts:
+                    raise Exception(
+                        "Function call result object is missing 'parts'"
+                    )
+                if not function_call_result.parts[0].function_response:
+                    raise Exception(
+                        "Function call result object 'parts' is missing 'function_response'"
+                    )
+                if not function_call_result.parts[0].function_response.response:
+                    raise Exception(
+                        "Function call result object 'parts[0].function_response' is missing 'response'"
+                    )
+                function_results.append(function_call_result.parts[0])
+
+                if args.verbose:
+                    print(
+                        f"-> {
+                            function_call_result
+                            .parts[0].function_response.response
+                        }"
+                    )
+            messages.append(types.Content(role="user", parts=function_results))
+        else:
+            print(response.text)
+            return
+
+    print("Maximum iterations reached without finishing the task, exiting")
+    exit(1)
 
 
 if __name__ == "__main__":
